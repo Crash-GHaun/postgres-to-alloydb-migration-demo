@@ -1,0 +1,40 @@
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local env/secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Terraform local state and overrides
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+terraform.tfvars
+terraform.tfvars.json
+*.auto.tfvars
+*.auto.tfvars.json
+
+# Generated data outputs (large files)
+data/out/
+*.csv
+*.csv.gz
+
+# Build artifacts
+bin/
+dist/
+*.out
+
