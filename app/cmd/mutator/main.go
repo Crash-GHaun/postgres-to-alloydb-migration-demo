@@ -145,10 +145,23 @@ func main() {
 	db.SetMaxOpenConns(10)
 	db.SetMaxIdleConns(5)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	if err := ensureSchema(ctx, db); err != nil {
-		log.Fatalf("ensure schema: %v", err)
+	// Cloud Run can start before the Cloud SQL socket is fully ready; retry briefly.
+	startupDeadline := time.Now().Add(90 * time.Second)
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		pingErr := db.PingContext(ctx)
+		if pingErr == nil {
+			pingErr = ensureSchema(ctx, db)
+		}
+		cancel()
+		if pingErr == nil {
+			break
+		}
+		if time.Now().After(startupDeadline) {
+			log.Fatalf("database startup check failed after retries: %v", pingErr)
+		}
+		log.Printf("database not ready yet, retrying: %v", pingErr)
+		time.Sleep(3 * time.Second)
 	}
 
 	mux := http.NewServeMux()

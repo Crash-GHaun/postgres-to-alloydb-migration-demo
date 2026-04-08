@@ -74,6 +74,18 @@ variable "vpc_connector_name" {
   default     = null
 }
 
+variable "create_vpc_connector" {
+  description = "Create a Serverless VPC Access connector for Cloud Run private egress"
+  type        = bool
+  default     = true
+}
+
+variable "vpc_connector_cidr" {
+  description = "CIDR range for Serverless VPC Access connector"
+  type        = string
+  default     = "10.8.0.0/28"
+}
+
 variable "cloud_run_image" {
   description = "Container image for Cloud Run service"
   type        = string

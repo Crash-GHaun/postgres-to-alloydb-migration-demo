@@ -54,6 +54,7 @@ This project provisions a PostgreSQL-backed retail inventory system on Google Cl
 5) Import schema and CSVs into Cloud SQL:
    - `make seed-sql`
    - `make import-csv`
+   - `make dms-prereqs` (enables `pglogical` + replication role for DMS)
 6) Confirm Cloud Run is reachable:
    - `terraform -chdir=infra/terraform output cloud_run_url`
    - Open `<cloud_run_url>/healthz` and `<cloud_run_url>/mutate`
@@ -86,5 +87,17 @@ This project provisions a PostgreSQL-backed retail inventory system on Google Cl
      - CDC tables: include `inventory` and `inventory_movements`.
   4. Start the migration and monitor throughput/lag.
 
-Detailed instructions are provided further below once all files are in place.
+### DMS PostgreSQL Prerequisites
+- Terraform sets source flags for logical replication (`cloudsql.logical_decoding=on`, replication slots/senders).
+- Run `make dms-prereqs` after `make upload-seed` to:
+  - grant `REPLICATION` to `retail_user`
+  - install `pglogical` on `postgres` and `retail`
+
+### Project Guide (Detailed)
+For a deeper breakdown of requirements, why each step exists, and troubleshooting per area:
+
+- Infrastructure and networking: `infra/README.md`
+- Go service runtime and behavior: `app/README.md`
+- Data generation, imports, and DMS SQL prereqs: `data/README.md`
+
 

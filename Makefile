@@ -8,6 +8,7 @@ IMAGE_URI ?= $(RUN_REGION)-docker.pkg.dev/$(PROJECT_ID)/$(AR_REPO)/$(IMAGE_NAME)
 TF_DIR := infra/terraform
 DB_PASS ?=
 DB_USER ?= retail_user
+DB_ADMIN_USER ?= postgres
 ENABLE_PRIVATE_SERVICE_ACCESS ?= false
 ENABLE_ALLOYDB ?= false
 SQL_ENABLE_PUBLIC_IP ?= false
@@ -95,6 +96,8 @@ tf-destroy-force:
 .PHONY: upload-seed
 upload-seed:
 	gsutil cp data/schema.sql gs://$(PROJECT_ID)-retail-seed/schema.sql
+	gsutil cp data/dms_prereqs_postgres.sql gs://$(PROJECT_ID)-retail-seed/dms_prereqs_postgres.sql
+	gsutil cp data/dms_prereqs_retail.sql gs://$(PROJECT_ID)-retail-seed/dms_prereqs_retail.sql
 	gsutil cp data/out/products.csv.gz gs://$(PROJECT_ID)-retail-seed/products.csv.gz
 	gsutil cp data/out/inventory.csv.gz gs://$(PROJECT_ID)-retail-seed/inventory.csv.gz
 
@@ -113,4 +116,13 @@ import-csv:
 	gcloud --quiet sql import csv $$(terraform -chdir=$(TF_DIR) output -raw sql_instance_name) \
 		gs://$(PROJECT_ID)-retail-seed/inventory.csv.gz --database=retail \
 		--table=inventory --columns=product_id,stock --user=$(DB_USER) --quiet
+
+.PHONY: dms-prereqs
+dms-prereqs:
+	# Grant replication role + enable pglogical in postgres database.
+	gcloud --quiet sql import sql $$(terraform -chdir=$(TF_DIR) output -raw sql_instance_name) \
+		gs://$(PROJECT_ID)-retail-seed/dms_prereqs_postgres.sql --database=postgres --user=$(DB_ADMIN_USER)
+	# Enable pglogical in retail database.
+	gcloud --quiet sql import sql $$(terraform -chdir=$(TF_DIR) output -raw sql_instance_name) \
+		gs://$(PROJECT_ID)-retail-seed/dms_prereqs_retail.sql --database=retail --user=$(DB_ADMIN_USER)
 

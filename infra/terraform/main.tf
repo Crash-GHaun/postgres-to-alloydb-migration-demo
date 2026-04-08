@@ -1,5 +1,8 @@
 locals {
   scheduler_cron = "*/${var.scheduler_frequency_minutes} * * * *"
+  effective_vpc_connector = var.vpc_connector_name != null ? var.vpc_connector_name : (
+    var.create_vpc_connector ? google_vpc_access_connector.run_connector[0].id : null
+  )
 }
 
 # Enable required services
@@ -10,6 +13,7 @@ resource "google_project_service" "services" {
     "datamigration.googleapis.com",
     "alloydb.googleapis.com",
     "servicenetworking.googleapis.com",
+    "vpcaccess.googleapis.com",
     "run.googleapis.com",
     "cloudscheduler.googleapis.com",
     "cloudbuild.googleapis.com",
@@ -56,6 +60,18 @@ resource "google_service_networking_connection" "private_vpc_connection" {
     google_project_service.services,
     google_compute_global_address.private_service_access
   ]
+}
+
+# Serverless VPC Access connector for Cloud Run -> private IP resources.
+resource "google_vpc_access_connector" "run_connector" {
+  count         = var.create_vpc_connector ? 1 : 0
+  name          = "retail-run-connector"
+  region        = var.cloud_run_region
+  network       = data.google_compute_network.selected.name
+  ip_cidr_range = var.vpc_connector_cidr
+  min_instances = 2
+  max_instances = 3
+  depends_on    = [google_project_service.services]
 }
 
 # Ensure Cloud SQL service agent exists (so we can grant it GCS access)
@@ -149,6 +165,22 @@ resource "google_sql_database_instance" "mysql" {
 
   settings {
     tier = "db-g1-small"
+    database_flags {
+      name  = "cloudsql.enable_pglogical"
+      value = "on"
+    }
+    database_flags {
+      name  = "cloudsql.logical_decoding"
+      value = "on"
+    }
+    database_flags {
+      name  = "max_replication_slots"
+      value = "10"
+    }
+    database_flags {
+      name  = "max_wal_senders"
+      value = "10"
+    }
     ip_configuration {
       # Private-first networking for Cloud SQL; public IP can be optionally enabled.
       ipv4_enabled    = var.sql_enable_public_ip
@@ -229,9 +261,9 @@ resource "google_cloud_run_v2_service" "mutator" {
       }
     }
     dynamic "vpc_access" {
-      for_each = var.vpc_connector_name == null ? [] : [1]
+      for_each = local.effective_vpc_connector == null ? [] : [1]
       content {
-        connector = var.vpc_connector_name
+        connector = local.effective_vpc_connector
         egress    = "ALL_TRAFFIC"
       }
     }
